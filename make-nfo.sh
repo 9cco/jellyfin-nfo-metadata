@@ -10,7 +10,8 @@
 #   --write   create the files (without it, only a preview is shown)
 #   --force   overwrite .nfo files that already exist
 #
-# Each video also gets its actors as kebab-case tags ("Fred Hatt" -> "fred-hatt").
+# Each video also gets its actors as kebab-case tags ("Fred Hatt" -> "fred-hatt"),
+# and its season folder as a tag ("s21-Suspensions" -> "s21-suspensions").
 #
 # The actor is the folder right below the first folder whose name starts
 # with "shibari" (any case, e.g. "shibari/" or "Shibari-Study/"; else, the
@@ -24,7 +25,7 @@ SITE_SUFFIX="shibari-study"  # removed from the end of filenames ("Title - Actor
 ACTOR_BASE="shibari"      # actor folders live directly inside the first folder starting with this
 NO_ACTOR_FOLDER="Unknown"
 
-usage() { sed -n '2,20s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
+usage() { sed -n '2,21s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
 
 root="" tags_arg="" actor_arg="" studio="" write=0 force=0
 while (( $# )); do
@@ -156,7 +157,7 @@ for file in "${videos[@]}"; do
     # Episode numbers: "e03-Nerve-Anatomy" or "10. Chokushin". Keep the order
     # in <sorttitle>, grouped by season folder ("s05-Less-Is-More") or actor.
     title="$name" sorttitle=""
-    if [[ "$name" =~ ^[eE]([0-9]+)-+(.+)$ ]]; then
+    if [[ "$name" =~ ^[eE]([0-9]+)[-[:space:]]+(.+)$ ]]; then
         num="${BASH_REMATCH[1]}"; title="$(trim "$(dehyph "${BASH_REMATCH[2]}")")"
     elif [[ "$name" =~ ^([0-9]+)\.[[:space:]]*(.+)$ ]]; then
         num="${BASH_REMATCH[1]}"; title="$(trim "${BASH_REMATCH[2]}")"
@@ -172,6 +173,7 @@ for file in "${videos[@]}"; do
     video_tags=("${tags[@]}")
     mapfile -t actor_list <<< "$actors"
     add_tags video_tags "${actor_list[@]}"
+    [[ "$parent" =~ ^[sS][0-9]{2}- ]] && add_tags video_tags "$parent"
     tag_list="$(printf '%s, ' "${video_tags[@]}")"; tag_list="${tag_list%, }"
 
     echo "$nfo"

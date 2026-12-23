@@ -6,9 +6,11 @@
 #   FOLDER    where to look for videos (default: the current folder)
 #   --tags    comma-separated tags added to every .nfo file (made kebab-case)
 #   --actor   actor for every file (default: the actor folder, see below)
-#   --studio  studio for every file (default: none)
+#   --studio  studio for every file, also added as a kebab-case tag (default: none)
 #   --write   create the files (without it, only a preview is shown)
 #   --force   overwrite .nfo files that already exist
+#
+# Each video also gets its actors as kebab-case tags ("Fred Hatt" -> "fred-hatt").
 #
 # The actor is the folder right below the first folder whose name starts
 # with "shibari" (any case, e.g. "shibari/" or "Shibari-Study/"; else, the
@@ -18,11 +20,11 @@
 
 set -u
 
-DEFAULT_TAG="shibari-study"
+SITE_SUFFIX="shibari-study"  # removed from the end of filenames ("Title - Actor - shibari-study")
 ACTOR_BASE="shibari"      # actor folders live directly inside the first folder starting with this
 NO_ACTOR_FOLDER="Unknown"
 
-usage() { sed -n '2,18s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
+usage() { sed -n '2,20s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
 
 root="" tags_arg="" actor_arg="" studio="" write=0 force=0
 while (( $# )); do
@@ -57,13 +59,19 @@ kebab()  { sed -E 's/[^[:alnum:]]+/-/g; s/^-+//; s/-+$//' <<< "${1,,}"; }
 # "e01-Leg-Hug" style names use hyphens for spaces; "-|-" is a separator.
 dehyph() { sed -E 's/-+\|-+/ | /g; s/-+/ /g' <<< "$1"; }
 
-# Build the tag list once: default tag first, no duplicates.
-tags=("$DEFAULT_TAG")
+add_tags() {   # array-name names...: append kebab-case tags, no duplicates
+    local -n list="$1"; shift
+    local t
+    for t in "$@"; do
+        t="$(kebab "$t")"
+        [[ -z "$t" || " ${list[*]} " == *" $t "* ]] || list+=("$t")
+    done
+}
+
+# Tags shared by every video: studio tag first, then --tags.
+tags=()
 IFS=',' read -r -a extra <<< "$tags_arg"
-for t in "${extra[@]}"; do
-    t="$(kebab "$t")"
-    [[ -z "$t" || " ${tags[*]} " == *" $t "* ]] || tags+=("$t")
-done
+add_tags tags "$studio" "${extra[@]}"
 
 make_nfo() {   # title sorttitle date actors(newline-separated)
     printf '<?xml version="1.0" encoding="utf-8" standalone="yes"?>\n<movie>\n'
@@ -76,7 +84,7 @@ make_nfo() {   # title sorttitle date actors(newline-separated)
     while IFS= read -r a; do   # Jellyfin only reads actors with a <name> child
         [[ -z "$a" ]] || printf '  <actor>\n    <name>%s</name>\n    <type>Actor</type>\n  </actor>\n' "$(xml "$a")"
     done <<< "$4"
-    printf '  <tag>%s</tag>\n' "${tags[@]}"
+    (( ${#video_tags[@]} == 0 )) || printf '  <tag>%s</tag>\n' "${video_tags[@]}"
     printf '</movie>\n'
 }
 
@@ -127,7 +135,7 @@ for file in "${videos[@]}"; do
 
     # Drop the site name, then video ids: "[ce7YnNFc_AA]", "[236955731]", "_FhDmrpbQVPY_320x240".
     shopt -s nocasematch
-    [[ "$name" =~ ^(.*[^[:space:]-])[[:space:]]*-[[:space:]]*$DEFAULT_TAG$ ]] && name="${BASH_REMATCH[1]}"
+    [[ "$name" =~ ^(.*[^[:space:]-])[[:space:]]*-[[:space:]]*$SITE_SUFFIX$ ]] && name="${BASH_REMATCH[1]}"
     shopt -u nocasematch
     [[ "$name" =~ ^(.*[^[:space:]])[[:space:]]*\[[A-Za-z0-9_-]{8,}\]$ ]] && name="${BASH_REMATCH[1]}"
     [[ "$name" =~ ^(.*[^_])_[A-Za-z0-9_-]{11}_[0-9]+x[0-9]+$ ]] && name="${BASH_REMATCH[1]}"
@@ -161,11 +169,17 @@ for file in "${videos[@]}"; do
         sorttitle="$group $(printf '%03d' "$((10#$num))") $title"
     fi
 
+    video_tags=("${tags[@]}")
+    mapfile -t actor_list <<< "$actors"
+    add_tags video_tags "${actor_list[@]}"
+    tag_list="$(printf '%s, ' "${video_tags[@]}")"; tag_list="${tag_list%, }"
+
     echo "$nfo"
     echo "    title:  $title"
     [[ -z "$sorttitle" ]] || echo "    sort:   $sorttitle"
     echo "    actor:  ${actors:-(none)}" | sed '2,$s/^/            /'
     [[ -z "$date" ]] || echo "    date:   $date"
+    echo "    tags:   ${tag_list:-(none)}"
 
     if (( write )); then
         # Build the file in memory and write it in one go.
@@ -180,7 +194,6 @@ for file in "${videos[@]}"; do
 done
 
 echo
-echo "Tags:   ${tags[*]}"
 echo "Studio: ${studio:-(none)}"
 echo "Videos: $count, skipped: $skipped, written: $written, failed: $failed"
 (( write )) || echo "Preview only. Add --write to create the files."

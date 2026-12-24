@@ -8,6 +8,7 @@ they work recursively on everything below it.
 |---------------|----------------------------------------------------------------------|
 | `make-nfo.sh` | Creates `video.nfo` next to each video (title, actors, tags, ...).   |
 | `tag-nfo.sh`  | Adds tags to every existing `.nfo` file (no duplicates).             |
+| `find-missing.sh` | Lists files in the old `tv/shibari-study` missing from `videos/shibari`. |
 
 Run either with `--help` for the options. The user commits to git
 themselves; do not commit.

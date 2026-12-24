@@ -1,11 +1,12 @@
 # jellyfin-nfo-metadata
 
-Two bash scripts that write Jellyfin metadata (`.nfo` files) for a folder of
+Bash scripts that write Jellyfin metadata (`.nfo` files) for a folder of
 videos, based on folder and file names. Both work recursively from the folder
 you run them in, and only **preview** what they would do until you add `--write`.
 
 - `make-nfo.sh` creates a `video.nfo` next to every video.
 - `tag-nfo.sh` adds tags to `.nfo` files that already exist.
+- `fix-sorttitle.sh` sets the sort title to the title in existing `.nfo` files.
 
 ## Folder layout
 
@@ -54,9 +55,16 @@ season folder. All tags are made kebab-case (`Rope Safety` -> `rope-safety`).
 
 Tags a file already has are left alone, so it is safe to run more than once.
 
+## Fix sort titles
+
+```
+/path/to/fix-sorttitle.sh          # preview
+/path/to/fix-sorttitle.sh --write  # set <sorttitle> to <title>
+```
+
 ## Afterwards
 
 In Jellyfin, scan the library or refresh its metadata so the new `.nfo`
 files are read.
 
-Run either script with `--help` for the full details.
+Run any script with `--help` for the full details.

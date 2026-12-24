@@ -8,6 +8,7 @@ they work recursively on everything below it.
 |---------------|----------------------------------------------------------------------|
 | `make-nfo.sh` | Creates `video.nfo` next to each video (title, actors, tags, ...).   |
 | `tag-nfo.sh`  | Adds tags to every existing `.nfo` file (no duplicates).             |
+| `fix-sorttitle.sh` | Sets `<sorttitle>` to the `<title>` in existing `.nfo` files.       |
 | `find-missing.sh` | Lists files in the old `tv/shibari-study` missing from `videos/shibari`. |
 
 Run either with `--help` for the options. The user commits to git
@@ -72,8 +73,9 @@ That is safe because the scripts only write with `--write`.
   5. episode files: `e03-Nerve-Anatomy` / `e03 Nerve-Anatomy` ->
      `Nerve Anatomy` (hyphens become spaces, `-|-` becomes ` | `), and
      `10. Chokushin` -> `Chokushin`
-- **`<sorttitle>`** for numbered episodes keeps course order:
-  `"<season name or actor> <NNN> <title>"`, e.g. `Less Is More 001 Leg Hug`.
+- **`<sorttitle>`** is always the same as `<title>`, so duplicate videos
+  sort next to each other. (It used to be `Less Is More 001 Leg Hug` for
+  episodes, which hid duplicates; `fix-sorttitle.sh` repairs those files.)
 - Filenames on the server change (the user renames files to fix them), so
   re-check real names before assuming a pattern.
 

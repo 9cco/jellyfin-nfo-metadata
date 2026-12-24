@@ -74,17 +74,17 @@ tags=()
 IFS=',' read -r -a extra <<< "$tags_arg"
 add_tags tags "$studio" "${extra[@]}"
 
-make_nfo() {   # title sorttitle date actors(newline-separated)
+make_nfo() {   # title date actors(newline-separated)
     printf '<?xml version="1.0" encoding="utf-8" standalone="yes"?>\n<movie>\n'
-    printf '  <title>%s</title>\n' "$(xml "$1")"
-    [[ -z "$2" ]] || printf '  <sorttitle>%s</sorttitle>\n' "$(xml "$2")"
+    # <sorttitle> is the title too, so duplicate videos sort next to each other.
+    printf '  <title>%s</title>\n  <sorttitle>%s</sorttitle>\n' "$(xml "$1")" "$(xml "$1")"
     printf '  <plot></plot>\n'
-    [[ -z "$3" ]] || printf '  <premiered>%s</premiered>\n  <year>%s</year>\n' "$3" "${3:0:4}"
+    [[ -z "$2" ]] || printf '  <premiered>%s</premiered>\n  <year>%s</year>\n' "$2" "${2:0:4}"
     [[ -z "$studio" ]] || printf '  <studio>%s</studio>\n' "$(xml "$studio")"
     local a
     while IFS= read -r a; do   # Jellyfin only reads actors with a <name> child
         [[ -z "$a" ]] || printf '  <actor>\n    <name>%s</name>\n    <type>Actor</type>\n  </actor>\n' "$(xml "$a")"
-    done <<< "$4"
+    done <<< "$3"
     (( ${#video_tags[@]} == 0 )) || printf '  <tag>%s</tag>\n' "${video_tags[@]}"
     printf '</movie>\n'
 }
@@ -154,20 +154,12 @@ for file in "${videos[@]}"; do
         [[ -n "$last" && " ${actor_dir,,} " == *" ${last,,} "* ]] && name="$(trim "${name%" - "*}")"
     fi
 
-    # Episode numbers: "e03-Nerve-Anatomy" or "10. Chokushin". Keep the order
-    # in <sorttitle>, grouped by season folder ("s05-Less-Is-More") or actor.
-    title="$name" sorttitle=""
-    if [[ "$name" =~ ^[eE]([0-9]+)[-[:space:]]+(.+)$ ]]; then
-        num="${BASH_REMATCH[1]}"; title="$(trim "$(dehyph "${BASH_REMATCH[2]}")")"
-    elif [[ "$name" =~ ^([0-9]+)\.[[:space:]]*(.+)$ ]]; then
-        num="${BASH_REMATCH[1]}"; title="$(trim "${BASH_REMATCH[2]}")"
-    else
-        num=""
-    fi
-    if [[ -n "$num" ]]; then
-        group="${actor_dir:-$parent}"
-        [[ "$parent" =~ ^[sS][0-9]+-+(.+)$ ]] && group="$(trim "$(dehyph "${BASH_REMATCH[1]}")")"
-        sorttitle="$group $(printf '%03d' "$((10#$num))") $title"
+    # Episode numbers: "e03-Nerve-Anatomy" -> "Nerve Anatomy", "10. Chokushin" -> "Chokushin".
+    title="$name"
+    if [[ "$name" =~ ^[eE][0-9]+[-[:space:]]+(.+)$ ]]; then
+        title="$(trim "$(dehyph "${BASH_REMATCH[1]}")")"
+    elif [[ "$name" =~ ^[0-9]+\.[[:space:]]*(.+)$ ]]; then
+        title="$(trim "${BASH_REMATCH[1]}")"
     fi
 
     video_tags=("${tags[@]}")
@@ -178,14 +170,13 @@ for file in "${videos[@]}"; do
 
     echo "$nfo"
     echo "    title:  $title"
-    [[ -z "$sorttitle" ]] || echo "    sort:   $sorttitle"
     echo "    actor:  ${actors:-(none)}" | sed '2,$s/^/            /'
     [[ -z "$date" ]] || echo "    date:   $date"
     echo "    tags:   ${tag_list:-(none)}"
 
     if (( write )); then
         # Build the file in memory and write it in one go.
-        content="$(make_nfo "$title" "$sorttitle" "$date" "$actors")"
+        content="$(make_nfo "$title" "$date" "$actors")"
         if printf '%s\n' "$content" > "$nfo"; then
             (( ++written ))
         else
